@@ -1,4 +1,4 @@
-from .ghosts import ghost
-from .Blinky import Blinky
+from .Ghosts import Ghost, Blinky, Inky, Clyde, Pinky
+# from .Blinky import Blinky
 
-__all__ = ["ghost", "Blinky"]
+__all__ = ["Ghost", "Blinky", "Inky", "Clyde", "Pinky"]
