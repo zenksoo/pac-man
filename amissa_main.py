@@ -1,60 +1,24 @@
-# **************************************************************************** #
-#                                                                              #
-#                                                         :::      ::::::::    #
-#    amissa_main.py                                     :+:      :+:    :+:    #
-#                                                     +:+ +:+         +:+      #
-#    By: zenkso <zenkso@student.42.fr>              +#+  +:+       +#+         #
-#                                                 +#+#+#+#+#+   +#+            #
-#    Created: 2026/12/23 00:44:08 by zenkso            #+#    #+#              #
-#    Updated: 2026/12/23 20:38:14 by zenkso           ###   ########.fr        #
-#                                                                              #
-# **************************************************************************** #
-
 import ctypes
 import os
-from random import randint
 
 from mazegenerator import MazeGenerator
 
-from ghosts import Ghost, Blinky
-from logs import Log
+from ghosts import Ghost, Blinky, Clyde, Inky, Pinky
+# from logs import Log
 from pacvlib import Window
-from pacvlib.Window import LEFT, RIGHT, UP, DOWN, STILL
+# from pacvlib.Window import LEFT, RIGHT, UP, DOWN, STILL
 from pacvlib.libmlx import (
     MLX_KEY_A, MLX_KEY_D,
     MLX_KEY_Q, MLX_KEY_S,
-    MLX_KEY_W, MLX_KEY_UP,
-    MLX_KEY_DOWN, MLX_KEY_RIGHT,
-    MLX_KEY_LEFT, MLX_PRESS,
-    MLX_RELEASE, MLX_REPEAT,)
-from scoringsys import ScoreSys
-import copy
+    MLX_KEY_W, MLX_PRESS,
+    MLX_RELEASE, MLX_REPEAT, MLX_KEY_SPACE)
+# from scoringsys import ScoreSys
 import sys
-
-def ghost_movement(param):
-    data: list[Ghost] = ctypes.cast(param, ctypes.py_object).value
-    win: Window = data["window"]
-    ghosts: list[Blinky] = data["ghosts"]
-    print(win._pacman.move_state)
-
-    for ghost in ghosts:
-        pacman_pos = win.pacman_pos()
-        if not win.ghost_is_moving(ghost.id):
-            if ghost._is_ghostarea_body_entred(pacman_pos, 8, 8):
-                ghost._get_path_to_body(win._map, win.pacman_pos())
-            if (not ghost._curr_path):
-                if (ghost._pos != win.pacman_pos()):
-                    ghost._get_path_to_body(win._map, win.pacman_pos())
-                else:
-                    continue
-
-            win.move_ghost(ghost.id, ghost._curr_path[0])
-
-            ghost._pos = ghost._curr_path[0]
-            ghost._curr_path = ghost._curr_path[1:]
 
 logger = sys.stderr.write
 enable_logging = True
+
+STOP_ANIMATION: bool = False
 
 
 def log(message: str, kind: str = "info") -> None:
@@ -63,9 +27,31 @@ def log(message: str, kind: str = "info") -> None:
     logger(f"{kind.upper():8}: {message}\n")
 
 
+def ghost_movement(param):
+    data: dict[str, any] = ctypes.cast(param, ctypes.py_object).value
+    win: Window = data["window"]
+    ghosts: list[Ghost] = data["ghosts"]
+    global STOP_ANIMATION
+
+    if STOP_ANIMATION:
+        return
+
+    for ghost in ghosts:
+        pacman_pos = win.pacman_pos()
+        if not win.ghost_is_moving(ghost.mlx_ghost_id):
+            ghost._get_path_to_body(win._map, pacman_pos)
+            if not ghost._curr_path:
+                continue
+
+            win.move_ghost(ghost.mlx_ghost_id, ghost.get_next_position())
+            ghost._move_toward()
+
+
 def on_key(keydata, _param):
     _param = ctypes.cast(_param, ctypes.py_object).value
     window: Window = _param
+
+    global STOP_ANIMATION
 
     try:
         # logging key events
@@ -80,15 +66,18 @@ def on_key(keydata, _param):
 
         if keydata.action == MLX_PRESS:
             direction = None
+            if keydata.key == MLX_KEY_SPACE:
+                STOP_ANIMATION = not STOP_ANIMATION
+                window.stop_animation = not window.stop_animation
             if keydata.key == MLX_KEY_Q:
                 os._exit(0)
-            if keydata.key == MLX_KEY_UP:
+            if keydata.key == MLX_KEY_W:
                 direction = 8
-            elif keydata.key == MLX_KEY_DOWN:
+            elif keydata.key == MLX_KEY_S:
                 direction = 2
-            elif keydata.key == MLX_KEY_LEFT:
+            elif keydata.key == MLX_KEY_A:
                 direction = 4
-            elif keydata.key == MLX_KEY_RIGHT:
+            elif keydata.key == MLX_KEY_D:
                 direction = 6
             if direction is not None:
                 print(window._pacman.queued_move)
@@ -98,105 +87,99 @@ def on_key(keydata, _param):
         log(f"Error: {e}", "error")
 
 
+# def maze_bottom_right_pos(maze_w: int, maze_h: int) -> tuple[int, int]:
+#     return (maze_w - 2, maze_h - 1)
 
-# def on_key(key, param):
-#     win: Window = ctypes.cast(param, ctypes.py_object).value
-#     print(key.key)
-#     if key.key == MLX_KEY_Q:
-#         # sys.exit(1)
-#         os._exit(0)
-#     if key.key == MLX_KEY_W:
+# def maze_bottom_left_pos(maze_h: int) -> tuple[int, int]:
+#     return (1, maze_h - 1)
 
-#         win.move_pacman_up()
-#     elif key.key == MLX_KEY_A:
-#         win.move_pacman_left()
-#     elif key.key == MLX_KEY_D:
-#         win.move_pacman_right()
-#     elif key.key == MLX_KEY_S:
-#         win.move_pacman_down()
+# def maze_top_right_pos(maze_w: int) -> tuple[int, int]:
+#     return (maze_w - 2, 0)
 
-#     print(win._ghosts)
+# def maze_top_left_pos() -> tuple[int, int]:
+#     return (1, 0)
+
+# BLINKY = 0
+# CLYDE = 1
+# INKY = 2
+# PINKY = 3
 
 
-class player:
-    def __init__(self, x, y) -> None:
-        self.x = x
-        self.y = y
+# def _create_ghost(win: Window, ghost_type: int, maze_w: int, maze_h: int) -> Ghost:
+#     ghost: Ghost
+#     if ghost_type == BLINKY:
+#         ghost = Blinky()
+#         ghost._pos = maze_top_right_pos(maze_w)
+#         ghost.mlx_ghost_id = win.add_ghost("./assets/blinky.png", ghost._pos)
+#     elif ghost_type == CLYDE:
+#         ghost = Clyde()
+#         ghost._pos = maze_bottom_left_pos(maze_h)
+#         ghost.mlx_ghost_id = win.add_ghost("./assets/clyde.png", ghost._pos)
+#     elif ghost_type == INKY:
+#         ghost = Inky()
+#         ghost._pos = maze_bottom_right_pos(maze_w, maze_h)
+#         ghost.mlx_ghost_id = win.add_ghost("./assets/inky.png", ghost._pos)
+#     elif ghost_type == PINKY:
+#         ghost = Pinky()
+#         ghost._pos = maze_top_left_pos()
+#         ghost.mlx_ghost_id = win.add_ghost("./assets/pinky.png", ghost._pos)
+
+#     return ghost
 
 
-def maze_bottom_right_pos(maze_w: int, maze_h: int) -> tuple[int, int]:
-    return (maze_w - 2, maze_h - 1)
+def create_ghosts(win: Window) -> list[Ghost]:
+    ghosts: list[Ghost] = []
 
-def maze_bottom_left_pos(maze_h: int) -> tuple[int, int]:
-    return (1, maze_h - 1)
+    ghosts.append(Blinky())
+    ghosts[-1].set_ghost_metadata(win._map, "./assets/blinky.png")
 
-def maze_top_right_pos(maze_w: int) -> tuple[int, int]:
-    return (maze_w - 2, 0)
+    ghosts.append(Clyde())
+    ghosts[-1].set_ghost_metadata(win._map, "./assets/clyde.png")
 
-def maze_top_left_pos() -> tuple[int, int]:
-    return (1, 0)
+    ghosts.append(Inky())
+    ghosts[-1].set_ghost_metadata(win._map, "./assets/inky.png")
 
-BLINKY = 0
-CLYDE = 1
-INKY = 2
-PINKY = 3
+    ghosts.append(Pinky())
+    ghosts[-1].set_ghost_metadata(win._map, "./assets/pinky.png")
+
+    return ghosts
 
 
-def _create_ghost(win: Window, ghost_type: int, maze_w: int, maze_h: int) -> Ghost:
-    ghost: Ghost = Blinky()
-
-    if ghost_type == BLINKY:
-        ghost._pos = maze_bottom_right_pos(maze_w, maze_h)
-        ghost.id = win.add_ghost("./assets/blinky.png", ghost._pos)
-    elif ghost_type == CLYDE:
-        ghost._pos = maze_top_right_pos(maze_w)
-        ghost.id = win.add_ghost("./assets/clyde.png", ghost._pos)
-    elif ghost_type == INKY:
-        ghost._pos = maze_top_left_pos()
-        ghost.id = win.add_ghost("./assets/inky.png", ghost._pos)
-    elif ghost_type == PINKY:
-        ghost._pos = maze_bottom_left_pos(maze_h)
-        ghost.id = win.add_ghost("./assets/pinky.png", ghost._pos)
-
-    return ghost
-
+def add_small_points(win: Window, point_png: str):
+    for y in range(len(win._map)):
+        for x in range(len(win._map[0])):
+            win.add_point(point_png, (x, y))
 
 if __name__ == "__main__":
     # score = ScoreSys("highscore.json")
-    maze = MazeGenerator(size=(20, 10), perfect=False)
+    maze = MazeGenerator(size=(20, 12), perfect=False)
     win = Window(
         map_h=maze._height,
         map_w=maze._width,
-        cell_size=23,
-        wall_size=4,
-        with_menu=False,
+        scale=2,
+        cell_size=24,
+        wall_size=8,
+        with_menu=True,
         title=b"pacman",
         margin=(20, 20)
     )
 
+    win.draw_map(maze.maze)
 
-    p = player(1, 1)
-    blinky = _create_ghost(win, BLINKY, maze._width, maze._height)
-    inky = _create_ghost(win, INKY, maze._width, maze._height)
-    pinky = _create_ghost(win, PINKY, maze._width, maze._height)
-    clyde = _create_ghost(win, CLYDE, maze._width, maze._height)
+    add_small_points(win, "./assets/point.png")
 
-    # blinky = Blinky()
+    ghosts: list[Ghost] = create_ghosts(win)
 
-    # blinky._pos = maze_bottom_right_pos(maze._width, maze._height)
-    # blinky._get_path_to_body(maze.maze, p)
-
-    # for pos in ghost.path:
-    #     win.add_point("./assets/point.png", pos)
+    for ghost in ghosts:
+        ghost.mlx_ghost_id = win.add_ghost(ghost.texture_path, ghost._pos)
 
     data = {
         "window": win,
-        "ghosts": [blinky, inky],
+        "ghosts": ghosts[0:2],
         "msg": "hello"
     }
 
-    win.draw_map(maze.maze)
-    win.add_pacman("./assets/pacman.png", (p.x, p.y))
+    win.add_pacman("./assets/pacman.png", (0, 0))
 
     win.add_key_hook(on_key, win)
     win.add_func_hook(ghost_movement, data)
