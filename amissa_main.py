@@ -24,6 +24,6 @@ if __name__ == "__main__":
     # ghost._get_next_cell_to_body(map, p)
     print(type(list))
     print(type(List))
-    ghost._a_start_shortest_path(maze.maze, ghost.grid_pos, (p.x, p.y))
-    # ghost.a_star_pathfinding(p, maze.maze)
+    ghost._get_path_to_body(maze.maze, (p.x, p.y))
+    print(ghost._curr_path)
 

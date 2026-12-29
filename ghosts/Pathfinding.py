@@ -1,11 +1,17 @@
 from heapq import heappop, heappush
 from typing import List, Tuple
-from time import perf_counter
-from abc import ABC, abstractmethod
+
+
+LEFT = (-1, 0)
+RIGHT = (1, 0)
+UP = (0, -1)
+DOWN = (0, 1)
+STILL = (0, 0)
 
 class PathFinding:
     def __init__(self) -> None:
-        self.path: List[Tuple] = []
+        self._curr_path: list[tuple[int, int]] = []
+        self._next_pos_idx: int = 0
 
     @staticmethod
     def _manhattan_distance(start: Tuple[int, int], end: Tuple[int, int]) -> int:
@@ -32,13 +38,51 @@ class PathFinding:
             return prefix_path
         return []
 
+    @staticmethod
+    def _check_bounds(width: int, height: int, pos: tuple[int, int]) -> bool:
+        x, y = pos
+        if x < 0 or x >= width or y < 0 or y >= height:
+            return False
+        return True
+
     @classmethod
-    def _a_start_shortest_path(cls,
+    def _get_perpendicular_directions(cls,
+                                      direction: int
+                                      ) -> tuple[tuple[int, int], tuple[int, int]]:
+        # get an angle of 90° to a horizontal line or surface
+        return ((direction[1], -direction[0]), (-direction[1], direction[0]))
+
+    @classmethod
+    def _to_intersection_path(cls,
+                              map: list[list[int]],
+                              start: tuple[int, int],
+                              curr_dir: tuple[int, int]) -> list[tuple[int, int]]:
+        path: list[tuple[int, int]] = [start]
+
+        if curr_dir == STILL:
+            return path
+
+        x, y = start
+        dx, dy = curr_dir
+
+        map_shift = [UP, RIGHT, DOWN, LEFT]
+
+        first_wanted_dir, second_wanted_dir = cls._get_perpendicular_directions(curr_dir)
+        while (cls._check_bounds(len(map[0]), len(map), (x, y)) and map[y][x] >> map_shift.index(first_wanted_dir) & 1 and
+               map[y][x] >> map_shift.index(second_wanted_dir) & 1):
+            x += dx
+            y += dy
+            path.append((x, y))
+
+        return path
+
+    def _astart_shortest_path(self,
             map: List[List[int]],
             start: Tuple[int, int],
             end: Tuple[int, int],
-            full_path: bool = True
-            ) -> List[Tuple[int, int]]:
+            curr_direction: tuple[int, int] = STILL,
+            full_path: bool = True,
+            ) -> None:
 
         shortest_path: List[Tuple[int, int]] = []
 
@@ -55,17 +99,19 @@ class PathFinding:
             print("no path between start to the end")
             return []
 
-        queue: List[Tuple[int, List[Tuple[int, int]]]] = []
-        queue.append((0, [(start[0], start[1])]))
+        path_to_intersection: list[tuple[int, int]] = self._to_intersection_path(map, start, curr_direction)
 
-        start_time = perf_counter()
+        queue: List[Tuple[int, List[Tuple[int, int]]]] = [(0, [start])]
+
+        visited_cells: set[tuple[int, int]] = set([(start[0] - curr_direction[0], start[1] - curr_direction[1])])
+        visited_cells.update([start])
 
         while queue:
-            cost, curr_path = heappop(queue)
+            _, curr_path = heappop(queue)
             last_node = curr_path[-1]
 
             if not full_path:
-                shortest_path = cls._common_prefix_length(
+                shortest_path = self._common_prefix_length(
                     [curr_path] + [path[1] for path in queue]
                 )
                 if (shortest_path):
@@ -75,26 +121,20 @@ class PathFinding:
                 shortest_path = curr_path
                 break
 
-            neighbors = cls._get_cell_neighbors(last_node)
-
-            if (end in [(x, y) for x, y in neighbors]):
-                heappush(queue, (cost, curr_path + [end]))
-                continue
+            neighbors = self._get_cell_neighbors(last_node)
 
             for neigh, shift in zip(neighbors, range(len(neighbors))):
                 x, y = neigh
                 if (x < 0 or x >= len(map[0]) or y < 0 or y >= len(map)): # if the cell outside the maze skip them :)
                     continue
-                if ((map[y][x] >> 4) & 1) or ((map[y][x] >> shift) & 1): # if the wall is closed or the cell is visited skip them :)
+                if ((x, y) in visited_cells or ((map[y][x] >> shift) & 1)): # if the wall is closed or the cell is visited skip them :)
                     continue
 
                 # f(x) = g(x) + h(x)
                 g = len(curr_path)
-                h = cls._manhattan_distance((x, y), end)
+                h = self._manhattan_distance((x, y), end)
                 heappush(queue, (g + h, curr_path + [(x, y)]))
                 map[y][x] |= (1 << 4)
-
-        end_time = perf_counter()
 
         print("")
         for y in range(len(map)):
@@ -115,6 +155,6 @@ class PathFinding:
                         print("\033[47m . \033[49m", end="")
             print("")
 
-        print("excution time : ", end_time - start_time)
-        return shortest_path
-
+        visited_cells.add((x, y))
+        self._next_pos_idx = 0
+        self._curr_path = shortest_path[1:]
