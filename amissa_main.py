@@ -80,7 +80,6 @@ def on_key(keydata, _param):
             elif keydata.key == MLX_KEY_D:
                 direction = 6
             if direction is not None:
-                print(window._pacman.queued_move)
                 window._move_pacman(direction)
 
     except Exception as e:
@@ -131,16 +130,16 @@ def create_ghosts(win: Window) -> list[Ghost]:
     ghosts: list[Ghost] = []
 
     ghosts.append(Blinky())
-    ghosts[-1].set_ghost_metadata(win._map, "./assets/blinky.png")
+    ghosts[-1].set_ghost_metadata(win._map, "./assets/blinky/")
 
     ghosts.append(Clyde())
-    ghosts[-1].set_ghost_metadata(win._map, "./assets/clyde.png")
+    ghosts[-1].set_ghost_metadata(win._map, "./assets/clyde/")
 
     ghosts.append(Inky())
-    ghosts[-1].set_ghost_metadata(win._map, "./assets/inky.png")
+    ghosts[-1].set_ghost_metadata(win._map, "./assets/inky/")
 
     ghosts.append(Pinky())
-    ghosts[-1].set_ghost_metadata(win._map, "./assets/pinky.png")
+    ghosts[-1].set_ghost_metadata(win._map, "./assets/pinky/")
 
     return ghosts
 
@@ -152,13 +151,13 @@ def add_small_points(win: Window, point_png: str):
 
 if __name__ == "__main__":
     # score = ScoreSys("highscore.json")
-    maze = MazeGenerator(size=(20, 12), perfect=False)
+    maze = MazeGenerator(size=(25, 12), perfect=False)
     win = Window(
         map_h=maze._height,
         map_w=maze._width,
-        scale=2,
-        cell_size=24,
-        wall_size=8,
+        scale=3,
+        cell_size=40,
+        wall_size=12,
         with_menu=True,
         title=b"pacman",
         margin=(20, 20)
@@ -166,7 +165,7 @@ if __name__ == "__main__":
 
     win.draw_map(maze.maze)
 
-    add_small_points(win, "./assets/point.png")
+    add_small_points(win, "./assets/point")
 
     ghosts: list[Ghost] = create_ghosts(win)
 
@@ -179,9 +178,9 @@ if __name__ == "__main__":
         "msg": "hello"
     }
 
-    win.add_pacman("./assets/pacman.png", (0, 0))
+    win.add_pacman("./assets/pacman", (0, 0))
 
     win.add_key_hook(on_key, win)
-    win.add_func_hook(ghost_movement, data)
+    # win.add_func_hook(ghost_movement, data)
 
     win.run()
