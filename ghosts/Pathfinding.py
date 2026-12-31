@@ -1,6 +1,6 @@
 from heapq import heappop, heappush
 from typing import List, Tuple
-
+# from .CharacterBody2D import Vector2D
 
 LEFT = (-1, 0)
 RIGHT = (1, 0)
@@ -14,15 +14,18 @@ class PathFinding:
         self._next_pos_idx: int = 0
 
     @staticmethod
-    def _manhattan_distance(start: Tuple[int, int], end: Tuple[int, int]) -> int:
-        return abs(end[0] - start[0]) + abs(end[1] - start[1])
+    def _manhattan_distance(start: tuple[int, int], end: tuple[int, int]) -> int:
+        sx, sy = start
+        ex, ey = end
+        return abs(ex - sx) + abs(ey - sy)
 
     @staticmethod
-    def _get_cell_neighbors(cell: Tuple[int, int]) -> List[Tuple[int, int]]:
-        return [(cell[0], cell[1] + 1),
-                (cell[0] - 1, cell[1]),
-                (cell[0], cell[1] - 1),
-                (cell[0] + 1, cell[1])]
+    def _get_cell_neighbors_pos(cell_pos: tuple[int, int]) -> List[Tuple[int, int]]:
+        x, y = cell_pos
+        return [(x, y + 1),
+                (x - 1, y),
+                (x, y - 1),
+                (x + 1, y)]
 
     @staticmethod
     def _common_prefix_length(paths: List[List[Tuple[int, int]]]) -> List[Tuple[int, int]]:
@@ -46,11 +49,10 @@ class PathFinding:
         return True
 
     @classmethod
-    def _get_perpendicular_directions(cls,
-                                      direction: int
-                                      ) -> tuple[tuple[int, int], tuple[int, int]]:
+    def _get_perpendicular_directions(cls, direction: tuple[int, int]) -> tuple[tuple[int, int], tuple[int, int]]:
         # get an angle of 90° to a horizontal line or surface
-        return ((direction[1], -direction[0]), (-direction[1], direction[0]))
+        dir_x, dir_y = direction
+        return ((dir_y, -dir_x), (-dir_y, dir_x))
 
     @classmethod
     def _to_intersection_path(cls,
@@ -65,9 +67,9 @@ class PathFinding:
         x, y = start
         dx, dy = curr_dir
 
-        map_shift = [UP, RIGHT, DOWN, LEFT]
+        map_shift: list[tuple[int, int]] = [UP, RIGHT, DOWN, LEFT]
 
-        first_wanted_dir, second_wanted_dir = cls._get_perpendicular_directions(curr_dir)
+        first_wanted_dir, second_wanted_dir = cls._get_perpendicular_directions(Vector2D(dx, dy))
         while (cls._check_bounds(len(map[0]), len(map), (x, y)) and map[y][x] >> map_shift.index(first_wanted_dir) & 1 and
                map[y][x] >> map_shift.index(second_wanted_dir) & 1):
             x += dx
@@ -76,35 +78,36 @@ class PathFinding:
 
         return path
 
-    def _astart_shortest_path(self,
+    def get_shortest_path(self,
             map: List[List[int]],
-            start: Tuple[int, int],
-            end: Tuple[int, int],
-            curr_direction: tuple[int, int] = STILL,
+            start: tuple[int, int],
+            end: tuple[int, int],
+            curr_direction: tuple[int, int] = (0, 0),
             full_path: bool = True,
             ) -> None:
 
         shortest_path: List[Tuple[int, int]] = []
 
-        if (start[0] < 0 or start[1] < 0 or
-            start[0] >= len(map[0]) or
-            start[1] >= len(map) or
-            end[0] < 0 or end[1] < 0 or
-            end[0] >= len(map[0]) or
-            end[1] >= len(map)): # mean the start or end points is out of map zone
-            return []
+        sx, sy = start
+        ex, ey = end
 
-        if (map[start[1]][start[0]] == 0b1111 or
-            map[end[1]][end[0]] == 0b1111): # mean the cell walls is closed
-            print("no path between start to the end")
-            return []
+        if (sx < 0 or sy< 0 or
+            sx >= len(map[0]) or
+            sy >= len(map) or
+            ex < 0 or ey < 0 or
+            ex >= len(map[0]) or
+            ey >= len(map)): # mean the start or end points is out of map zone
+            raise ValueError("no path between start to the end")
 
-        path_to_intersection: list[tuple[int, int]] = self._to_intersection_path(map, start, curr_direction)
+        if (map[sy][sx] == 0b1111 or
+            map[ey][ex] == 0b1111): # mean the cell walls is closed
+            raise ValueError("no path between start to the end")
 
-        queue: List[Tuple[int, List[Tuple[int, int]]]] = [(0, [start])]
+        # path_to_intersection: list[tuple[int, int]] = self._to_intersection_path(map, start, curr_direction)
 
-        visited_cells: set[tuple[int, int]] = set([(start[0] - curr_direction[0], start[1] - curr_direction[1])])
-        visited_cells.update([start])
+        queue: List[Tuple[int, List[Tuple[int, int]]]] = [(0, [(sx, sy)])]
+
+        visited_cells: set[tuple[int, int]] = set()
 
         while queue:
             _, curr_path = heappop(queue)
@@ -117,11 +120,11 @@ class PathFinding:
                 if (shortest_path):
                     break
 
-            if (last_node == end):
+            if (last_node == (ex, ey)):
                 shortest_path = curr_path
                 break
 
-            neighbors = self._get_cell_neighbors(last_node)
+            neighbors = self._get_cell_neighbors_pos(last_node)
 
             for neigh, shift in zip(neighbors, range(len(neighbors))):
                 x, y = neigh
@@ -132,29 +135,10 @@ class PathFinding:
 
                 # f(x) = g(x) + h(x)
                 g = len(curr_path)
-                h = self._manhattan_distance((x, y), end)
+                h = self._manhattan_distance(neigh, end)
                 heappush(queue, (g + h, curr_path + [(x, y)]))
-                map[y][x] |= (1 << 4)
+                visited_cells.add((x, y))
 
-        print("")
-        for y in range(len(map)):
-            for x in range(len(map[y])):
-                if ((x, y) == end):
-                    print("\033[42m E \033[49m", end="")
-                elif ((x, y) == start):
-                    print("\033[43m S \033[49m", end="")
-                elif ((x, y) in shortest_path):
-                    print("\033[46m   \033[49m", end="")
-                elif ((map[y][x] >> 4) & 1):
-                    print("\033[45m   \033[49m", end="")
-
-                else:
-                    if ((map[y][x] << 4) == 0b11110000):
-                        print("\033[41m . \033[49m", end="")
-                    else:
-                        print("\033[47m . \033[49m", end="")
-            print("")
-
-        visited_cells.add((x, y))
+        print("the shortest path from start to target position is : ", shortest_path)
         self._next_pos_idx = 0
         self._curr_path = shortest_path[1:]
