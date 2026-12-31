@@ -6,7 +6,7 @@ from mazegenerator import MazeGenerator
 from ghosts import Ghost, Blinky, Clyde, Inky, Pinky
 # from logs import Log
 from pacvlib import Window
-# from pacvlib.Window import LEFT, RIGHT, UP, DOWN, STILL
+from pacvlib.Window import LEFT, RIGHT, UP, DOWN, STILL
 from pacvlib.libmlx import (
     MLX_KEY_A, MLX_KEY_D,
     MLX_KEY_Q, MLX_KEY_S,
@@ -38,7 +38,7 @@ def ghost_movement(param):
 
     for ghost in ghosts:
         pacman_pos = win.pacman_pos()
-        if not win.ghost_is_moving(ghost.mlx_ghost_id):
+        if not win._ghosts[ghost.mlx_ghost_id].is_moving:
             ghost._get_path_to_body(win._map, pacman_pos)
             if not ghost._curr_path:
                 continue
@@ -70,15 +70,15 @@ def on_key(keydata, _param):
                 STOP_ANIMATION = not STOP_ANIMATION
                 window.stop_animation = not window.stop_animation
             if keydata.key == MLX_KEY_Q:
-                os._exit(0)
+                window.close()
             if keydata.key == MLX_KEY_W:
-                direction = 8
+                direction = UP
             elif keydata.key == MLX_KEY_S:
-                direction = 2
+                direction = DOWN
             elif keydata.key == MLX_KEY_A:
-                direction = 4
+                direction = LEFT
             elif keydata.key == MLX_KEY_D:
-                direction = 6
+                direction = RIGHT
             if direction is not None:
                 window._move_pacman(direction)
 
@@ -151,16 +151,16 @@ def add_small_points(win: Window, point_png: str):
 
 if __name__ == "__main__":
     # score = ScoreSys("highscore.json")
-    maze = MazeGenerator(size=(25, 12), perfect=False)
+    maze = MazeGenerator(size=(20, 12), perfect=False)
     win = Window(
         map_h=maze._height,
         map_w=maze._width,
         scale=3,
-        cell_size=40,
-        wall_size=12,
+        cell_size=25,
+        wall_size=8,
         with_menu=True,
         title=b"pacman",
-        margin=(20, 20)
+        margin=(10, 100)
     )
 
     win.draw_map(maze.maze)
@@ -170,7 +170,7 @@ if __name__ == "__main__":
     ghosts: list[Ghost] = create_ghosts(win)
 
     for ghost in ghosts:
-        ghost.mlx_ghost_id = win.add_ghost(ghost.texture_path, ghost._pos)
+        ghost.mlx_ghost_id = win.add_ghost(ghost.texture_path, (ghost._position.x, ghost._position.y))
 
     data = {
         "window": win,
@@ -181,6 +181,6 @@ if __name__ == "__main__":
     win.add_pacman("./assets/pacman", (0, 0))
 
     win.add_key_hook(on_key, win)
-    # win.add_func_hook(ghost_movement, data)
+    win.add_func_hook(ghost_movement, data)
 
     win.run()
